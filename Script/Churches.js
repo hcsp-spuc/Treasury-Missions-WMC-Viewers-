@@ -1,7 +1,7 @@
 const currency = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const SUPABASE_URL  = 'https://bchvcxkocdlrkkzivuun.supabase.co';
-const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJjaHZjeGtvY2Rscmtreml2dXVuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyODA3NjksImV4cCI6MjA5Mjg1Njc2OX0.oyfzu_VNk9nZocRcq02JTmxdgQEi3BqclZEKgHwqF5U';
+const SUPABASE_URL  = 'https://uuxzqpppblrwamevdbbl.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV1eHpxcHBwYmxyd2FtZXZkYmJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzMTY0MTUsImV4cCI6MjA5NTg5MjQxNX0.5krTDKSbqZE_4Tq5HztObDcqMASTltg_lNGZzK33dLQ';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
 
 let WMC_MISSION_ID = null;
@@ -56,10 +56,14 @@ async function fetchWMCData() {
 function renderTables() {
   const tithesBody    = document.getElementById('tithesTableBody');
   const offeringsBody = document.getElementById('offeringsTableBody');
+  const tithesFoot    = document.querySelector('#tithesTableWrap tfoot');
+  const offeringsFoot = document.querySelector('#offeringsTableWrap tfoot');
 
   if (DISTRICTS_DATA.length === 0) {
     tithesBody.innerHTML    = '<tr><td colspan="7" style="text-align:center;padding:20px;">No data available</td></tr>';
     offeringsBody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;">No data available</td></tr>';
+    tithesFoot.innerHTML    = '<tr class="tfoot-total"><td colspan="2">TOTAL TITHE INCOME</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0%</td><td>0</td></tr>';
+    offeringsFoot.innerHTML = '<tr class="tfoot-total"><td colspan="2">TOTAL OFFERINGS</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0%</td></tr>';
     return;
   }
 
@@ -120,33 +124,31 @@ function renderTables() {
     </tr>`;
   }).join('');
 
-  // Tithes tfoot totals
   const tT26 = Object.values(districtTithes).reduce((s, d) => s + d.y2026, 0);
   const tT25 = Object.values(districtTithes).reduce((s, d) => s + d.y2025, 0);
   const tV   = tT26 - tT25;
   const tP   = tT25 > 0 ? ((tV / tT25) * 100).toFixed(0) : 0;
   const tC   = Object.values(districtTithes).reduce((s, d) => s + d.churches, 0);
-  const tVC  = tV >= 0 ? 'pos' : 'neg';
-  document.getElementById('tfootTithe2026').textContent     = currency.format(tT26);
-  document.getElementById('tfootTithe2025').textContent     = currency.format(tT25);
-  document.getElementById('tfootTitheVariance').className   = tVC;
-  document.getElementById('tfootTitheVariance').textContent = (tV >= 0 ? '' : '(') + currency.format(Math.abs(tV)) + (tV >= 0 ? '' : ')');
-  document.getElementById('tfootTithePct').className        = tVC;
-  document.getElementById('tfootTithePct').textContent      = (tP >= 0 ? '' : '(') + Math.abs(tP) + '%' + (tP >= 0 ? '' : ')');
-  document.getElementById('tfootTitheChurches').textContent = tC;
+  tithesFoot.innerHTML = `<tr class="tfoot-total">
+    <td colspan="2">TOTAL TITHE INCOME</td>
+    <td>${currency.format(tT26)}</td>
+    <td>${currency.format(tT25)}</td>
+    <td class="${tV >= 0 ? 'pos' : 'neg'}">${tV >= 0 ? '' : '('}${currency.format(Math.abs(tV))}${tV >= 0 ? '' : ')'}</td>
+    <td class="${tP >= 0 ? 'pos' : 'neg'}">${tP >= 0 ? '' : '('}${Math.abs(tP)}%${tP >= 0 ? '' : ')'}</td>
+    <td>${tC}</td>
+  </tr>`;
 
-  // Offerings tfoot totals
   const oT26 = Object.values(districtOfferings).reduce((s, d) => s + d.y2026, 0);
   const oT25 = Object.values(districtOfferings).reduce((s, d) => s + d.y2025, 0);
   const oV   = oT26 - oT25;
   const oP   = oT25 > 0 ? ((oV / oT25) * 100).toFixed(0) : 0;
-  const oVC  = oV >= 0 ? 'pos' : 'neg';
-  document.getElementById('tfootOffer2026').textContent     = currency.format(oT26);
-  document.getElementById('tfootOffer2025').textContent     = currency.format(oT25);
-  document.getElementById('tfootOfferVariance').className   = oVC;
-  document.getElementById('tfootOfferVariance').textContent = (oV >= 0 ? '' : '(') + currency.format(Math.abs(oV)) + (oV >= 0 ? '' : ')');
-  document.getElementById('tfootOfferPct').className        = oVC;
-  document.getElementById('tfootOfferPct').textContent      = (oP >= 0 ? '' : '(') + Math.abs(oP) + '%' + (oP >= 0 ? '' : ')');
+  offeringsFoot.innerHTML = `<tr class="tfoot-total">
+    <td colspan="2">TOTAL OFFERINGS</td>
+    <td>${currency.format(oT26)}</td>
+    <td>${currency.format(oT25)}</td>
+    <td class="${oV >= 0 ? 'pos' : 'neg'}">${oV >= 0 ? '' : '('}${currency.format(Math.abs(oV))}${oV >= 0 ? '' : ')'}</td>
+    <td class="${oP >= 0 ? 'pos' : 'neg'}">${oP >= 0 ? '' : '('}${Math.abs(oP)}%${oP >= 0 ? '' : ')'}</td>
+  </tr>`;
 }
 
 function setTableTab(tab) {

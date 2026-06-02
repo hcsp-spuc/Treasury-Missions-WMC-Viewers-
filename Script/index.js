@@ -1,6 +1,6 @@
 // Supabase connection
-const SUPABASE_URL = 'https://bchvcxkocdlrkkzivuun.supabase.co';
-const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJjaHZjeGtvY2Rscmtreml2dXVuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyODA3NjksImV4cCI6MjA5Mjg1Njc2OX0.oyfzu_VNk9nZocRcq02JTmxdgQEi3BqclZEKgHwqF5U';
+const SUPABASE_URL = 'https://uuxzqpppblrwamevdbbl.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV1eHpxcHBwYmxyd2FtZXZkYmJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzMTY0MTUsImV4cCI6MjA5NTg5MjQxNX0.5krTDKSbqZE_4Tq5HztObDcqMASTltg_lNGZzK33dLQ';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
 
 // Clock
@@ -500,12 +500,15 @@ async function fetchWMCData() {
 }
 
 function initializeWithFallbackData() {
-  ALL_YEARS = ['2022', '2023', '2024', '2025', '2026'];
-  ALL_TITHE = [8252589.02, 9457675.66, 11130410.64, 11693864.40, 9825342.95];
-  ALL_OFFER = [1089694.13, 1900086.56, 4054794.40, 6048374.90, 4189643.26];
-  ALL_TARGET = [7000000, 8000000, 9000000, 10000000, 10000000];
+  ALL_YEARS = [new Date().getFullYear().toString()];
+  ALL_TITHE = [0];
+  ALL_OFFER = [0];
+  ALL_TARGET = [0];
+  ['kpiTithe','kpiOffering','kpiTarget','kpiVariance','kpiCombined'].forEach(id => {
+    document.getElementById(id).textContent = '—';
+  });
+  console.warn('No data available from database.');
   initializeCharts();
-  updateCharts();
 }
 
 function initializeCharts() {
