@@ -5,7 +5,7 @@ body {
   min-height: 100vh;
   height: 100vh;
   overflow: hidden;
-  background: #0a1e6e url('../../Assets/BGTithes.png') center/cover no-repeat fixed;
+  background: #0a1e6e url('../../Assets/BGTithes.jpg') center/cover no-repeat fixed;
   color: #fff;
   display: flex;
   flex-direction: column;
