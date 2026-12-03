@@ -150,10 +150,28 @@ const barGlowPlugin = {
 };
 
 // Donut chart
-const PIE_COLORS = ['#4f7cff', '#f59e0b', '#facc15'];
-const PIE_GLOW  = ['rgba(79,124,255,0.6)', 'rgba(245,158,11,0.6)', 'rgba(250,204,21,0.6)'];
-const PIE_LABELS_TITHE = ['From Churches', 'From Workers', 'From Outside'];
-const PIE_LABELS_OFFERING = ['Regular Offerings', 'Special Offerings', 'Thanksgiving'];
+// Pie: real tithe / offering totals per cluster for the latest year (Script/clusters.js).
+let CLUSTER_TOTALS = [];   // [{ name, tithes, offerings }]
+const PIE_MAX_SLICES = 8;  // more clusters than this are combined into "Other clusters"
+
+function buildPieSlices(type) {
+  const key = type === 'tithes' ? 'tithes' : 'offerings';
+  const rows = CLUSTER_TOTALS.map(c => ({ name: c.name, value: c[key] })).filter(r => r.value > 0)
+    .sort((a, b) => b.value - a.value);
+  if (rows.length > PIE_MAX_SLICES) {
+    const rest = rows.splice(PIE_MAX_SLICES - 1);
+    rows.push({ name: `Other clusters (${rest.length})`, value: rest.reduce((s, r) => s + r.value, 0) });
+  }
+  return { labels: rows.map(r => r.name), data: rows.map(r => r.value) };
+}
+
+function applyPieSlices(chart, type) {
+  const { labels, data } = buildPieSlices(type);
+  chart.data.labels = labels;
+  chart.data.datasets[0].data = data;
+  chart.data.datasets[0].backgroundColor = data.map((_, i) => clusterColor(i));
+  chart.data.datasets[0].borderColor = data.map((_, i) => clusterGlow(i));
+}
 let currentSourceType = 'tithes';
 const pieCanvas = document.getElementById('donutChart');
 const pieWrap   = document.getElementById('wrap-pie');
@@ -182,15 +200,21 @@ function updateLabelCards() {
   const cardH = 90;
   const pad   = 10;
 
-  const anchors = [
-    { side: 'right', cx: W - pad - cardW / 2 - 130,  cy: H * 0.50 },
-    { side: 'left',  cx: pad + cardW / 2 + 110,       cy: H * 0.25 },
-    { side: 'left',  cx: pad + cardW / 2 + 110,       cy: H * 0.68 },
-  ];
+  const perSide = Math.max(1, Math.ceil(data.length / 2));
+  const anchors = data.map((_, i) => {
+    const right = i % 2 === 0;
+    const slot = Math.floor(i / 2);
+    const sideCount = right ? perSide : Math.max(1, Math.floor(data.length / 2));
+    return {
+      side: right ? 'right' : 'left',
+      cx: right ? W - pad - cardW / 2 - 130 : pad + cardW / 2 + 110,
+      cy: sideCount === 1 ? H * 0.5 : H * (0.15 + 0.7 * slot / (sideCount - 1))
+    };
+  });
 
   cardsContainer.innerHTML = '';
 
-  const labels = currentSourceType === 'tithes' ? PIE_LABELS_TITHE : PIE_LABELS_OFFERING;
+  const labels = pieChartInst.data.labels;
 
   data.forEach((value, i) => {
     const pct   = ((value / total) * 100).toFixed(1);
@@ -213,22 +237,22 @@ function updateLabelCards() {
     const cpY = Math.min(lineStartY, lineEndY) - 30;
     const path = document.createElementNS('http://www.w3.org/2000/svg','path');
     path.setAttribute('d', `M${lineStartX},${lineStartY} Q${cpX},${cpY} ${lineEndX},${lineEndY}`);
-    path.setAttribute('stroke', PIE_COLORS[i]);
+    path.setAttribute('stroke', clusterColor(i));
     path.setAttribute('stroke-width', '1.8');
     path.setAttribute('fill', 'none');
     path.setAttribute('stroke-linecap', 'round');
-    path.style.filter = `drop-shadow(0 0 3px ${PIE_GLOW[i]})`;
+    path.style.filter = `drop-shadow(0 0 3px ${clusterGlow(i)})`;
     svg.appendChild(path);
 
     const dotS = document.createElementNS('http://www.w3.org/2000/svg','circle');
     dotS.setAttribute('cx', lineStartX); dotS.setAttribute('cy', lineStartY);
-    dotS.setAttribute('r', '3.5'); dotS.setAttribute('fill', PIE_COLORS[i]);
+    dotS.setAttribute('r', '3.5'); dotS.setAttribute('fill', clusterColor(i));
     svg.appendChild(dotS);
 
     const dotE = document.createElementNS('http://www.w3.org/2000/svg','circle');
     dotE.setAttribute('cx', lineEndX); dotE.setAttribute('cy', lineEndY);
-    dotE.setAttribute('r', '3.5'); dotE.setAttribute('fill', PIE_COLORS[i]);
-    dotE.style.filter = `drop-shadow(0 0 5px ${PIE_GLOW[i]})`;
+    dotE.setAttribute('r', '3.5'); dotE.setAttribute('fill', clusterColor(i));
+    dotE.style.filter = `drop-shadow(0 0 5px ${clusterGlow(i)})`;
     svg.appendChild(dotE);
     cardsContainer.appendChild(svg);
 
@@ -240,10 +264,10 @@ function updateLabelCards() {
       width:${cardW}px;
       height:${cardH}px;
       background:rgba(8,16,60,0.88);
-      border:1.5px solid ${PIE_COLORS[i]};
+      border:1.5px solid ${clusterColor(i)};
       border-radius:12px;
       padding:10px 14px;
-      box-shadow:0 6px 24px rgba(0,0,0,0.5), 0 0 14px ${PIE_GLOW[i]};
+      box-shadow:0 6px 24px rgba(0,0,0,0.5), 0 0 14px ${clusterGlow(i)};
       backdrop-filter:blur(10px);
       pointer-events:none;
       display:flex;
@@ -254,10 +278,10 @@ function updateLabelCards() {
     `;
     card.innerHTML = `
       <div style="display:flex;align-items:center;gap:6px;">
-        <span style="width:11px;height:11px;border-radius:50%;background:${PIE_COLORS[i]};flex-shrink:0;box-shadow:0 0 7px ${PIE_GLOW[i]};"></span>
+        <span style="width:11px;height:11px;border-radius:50%;background:${clusterColor(i)};flex-shrink:0;box-shadow:0 0 7px ${clusterGlow(i)};"></span>
         <span style="font-family:Montserrat,sans-serif;font-weight:800;font-size:0.72rem;letter-spacing:0.6px;color:rgba(255,255,255,0.9);white-space:nowrap;">${labels[i]}</span>
       </div>
-      <div style="font-family:Montserrat,sans-serif;font-weight:900;font-size:1.65rem;color:${PIE_COLORS[i]};line-height:1;text-shadow:0 0 10px ${PIE_GLOW[i]};">${pct}%</div>
+      <div style="font-family:Montserrat,sans-serif;font-weight:900;font-size:1.65rem;color:${clusterColor(i)};line-height:1;text-shadow:0 0 10px ${clusterGlow(i)};">${pct}%</div>
       <div style="font-family:Montserrat,sans-serif;font-weight:700;font-size:0.78rem;color:rgba(255,255,255,0.65);">${money}</div>
     `;
     cardsContainer.appendChild(card);
@@ -356,35 +380,17 @@ function updateDonutChart() {
   currentSourceType = document.getElementById('sourceTypeSelect').value;
   
   if (currentSourceType === 'tithes') {
-    document.getElementById('donutTitle').textContent = 'TITHE SOURCE BREAKDOWN';
+    document.getElementById('donutTitle').textContent = 'TITHE BY CLUSTER';
   } else {
-    document.getElementById('donutTitle').textContent = 'OFFERINGS SOURCE BREAKDOWN';
+    document.getElementById('donutTitle').textContent = 'OFFERINGS BY CLUSTER';
   }
   
   if (!pieChartInst) return;
   
   const latestYear = ALL_YEARS[ALL_YEARS.length - 1];
-  const latestValue = currentSourceType === 'tithes' ? ALL_TITHE[ALL_TITHE.length - 1] : ALL_OFFER[ALL_OFFER.length - 1];
   pieYear = parseInt(latestYear);
   document.getElementById('donutYear').textContent = latestYear;
-  
-  let PIE_DATA;
-  if (currentSourceType === 'tithes') {
-    PIE_DATA = [
-      latestValue * 0.921,
-      latestValue * 0.028,
-      latestValue * 0.051
-    ];
-  } else {
-    PIE_DATA = [
-      latestValue * 0.65,
-      latestValue * 0.25,
-      latestValue * 0.10
-    ];
-  }
-  
-  pieChartInst.data.labels = currentSourceType === 'tithes' ? PIE_LABELS_TITHE : PIE_LABELS_OFFERING;
-  pieChartInst.data.datasets[0].data = PIE_DATA;
+  applyPieSlices(pieChartInst, currentSourceType);
   pieChartInst.update();
   
   if (labelsVisible) {
@@ -492,6 +498,7 @@ async function fetchWMCData() {
 
     initializeCharts();
     updateCharts();
+    refreshClusterPie();
 
   } catch (error) {
     console.error('Error fetching WMC data:', error);
@@ -604,21 +611,17 @@ function initializeCharts() {
   pieYear = parseInt(latestYear);
   document.getElementById('donutYear').textContent = latestYear;
   
-  const PIE_DATA = [
-    latestTithe * 0.921,
-    latestTithe * 0.028,
-    latestTithe * 0.051
-  ];
+  const PIE_DATA = [];  // filled with real cluster totals by refreshClusterPie()
 
   pieChartInst = new Chart(pieCanvas.getContext('2d'), {
     type: 'doughnut',
     plugins: [pulsePlugin, centerLabelPlugin],
     data: {
-      labels: PIE_LABELS_TITHE,
+      labels: [],
       datasets: [{
         data: PIE_DATA,
-        backgroundColor: PIE_COLORS,
-        borderColor: PIE_GLOW,
+        backgroundColor: [],
+        borderColor: [],
         borderWidth: 2.5,
         hoverOffset: 10,
         hoverBorderWidth: 3,
@@ -667,3 +670,14 @@ function initializeCharts() {
 }
 
 fetchWMCData();
+
+// Real tithe / offering totals per cluster for the latest year → pie chart.
+async function refreshClusterPie() {
+  try {
+    CLUSTER_TOTALS = await loadClusterTotals(sb, WMC_MISSION_ID, parseInt(ALL_YEARS[ALL_YEARS.length - 1]));
+  } catch (err) {
+    console.error('Cluster totals failed:', err.message || err);
+    CLUSTER_TOTALS = [];
+  }
+  updateDonutChart();
+}
